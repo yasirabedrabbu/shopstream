@@ -23,7 +23,8 @@ pub struct AppState {
     pub config: Config,
 }
 
-/// Axum extractor middleware: verify Bearer JWT, attach to request extensions.
+/// Internal endpoints are not user-facing. A shared secret is required so a
+/// customer JWT can never reserve or release another order's stock.
 mod auth {
     use axum::{
         extract::{Request, State},
@@ -41,31 +42,28 @@ mod auth {
 
     pub async fn require_jwt(
         State(state): State<AppState>,
-        mut req: Request,
+        req: Request,
         next: Next,
     ) -> Result<Response, (StatusCode, Json<serde_json::Value>)> {
-        let token = req
+        let supplied = req
             .headers()
-            .get("Authorization")
+            .get("X-Internal-Key")
             .and_then(|v| v.to_str().ok())
-            .and_then(|v| v.strip_prefix("Bearer "))
             .ok_or_else(|| {
                 (
                     StatusCode::UNAUTHORIZED,
-                    Json(serde_json::json!({"error": "missing_token"})),
+                    Json(serde_json::json!({"error": "missing_internal_key"})),
                 )
             })?;
 
-        let user_id = state.jwt.verify_user_id(token).map_err(|e| {
-            tracing::warn!("JWT rejected: {e}");
-            (
+        if supplied != state.config.internal_key {
+            Err((
                 StatusCode::UNAUTHORIZED,
-                Json(serde_json::json!({"error": "invalid_token"})),
-            )
-        })?;
-
-        req.extensions_mut().insert(AuthUser(user_id));
-        Ok(next.run(req).await)
+                Json(serde_json::json!({"error": "invalid_internal_key"})),
+            ))
+        } else {
+            Ok(next.run(req).await)
+        }
     }
 }
 

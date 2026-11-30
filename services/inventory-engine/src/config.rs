@@ -5,6 +5,7 @@ pub struct Config {
     pub redis_url: String,
     pub jwt_public_key_path: String,
     pub jwt_issuer: String,
+    pub internal_key: String,
     pub port: u16,
     pub hold_ttl_seconds: u64,
 }
@@ -19,6 +20,8 @@ impl Config {
                 .context("JWT_PUBLIC_KEY_PATH must be set")?,
             jwt_issuer: std::env::var("JWT_ISSUER")
                 .unwrap_or_else(|_| "shopstream-core-api".to_string()),
+            internal_key: std::env::var("INVENTORY_INTERNAL_KEY")
+                .context("INVENTORY_INTERNAL_KEY must be set")?,
             port: std::env::var("PORT")
                 .unwrap_or_else(|_| "8081".to_string())
                 .parse()

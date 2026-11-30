@@ -26,15 +26,19 @@ public class HttpInventoryClient implements InventoryClient {
     private final ObjectMapper json;
     private final HttpClient http;
     private final Duration timeout;
+    private final String internalKey;
 
     public HttpInventoryClient(
             @Value("${app.inventory.url}") String url,
             @Value("${app.inventory.timeout-ms:3000}") long timeoutMs,
+            @Value("${app.inventory.internal-key}") String internalKey,
             ObjectMapper json) {
         String normalized = url.trim().replaceAll("/+$", "");
         this.baseUri = URI.create(normalized);
         this.json = json;
         this.timeout = Duration.ofMillis(timeoutMs);
+        if (internalKey.isBlank()) throw new IllegalStateException("INVENTORY_INTERNAL_KEY must be set in HTTP mode");
+        this.internalKey = internalKey;
         this.http = HttpClient.newBuilder().connectTimeout(timeout).build();
     }
 
@@ -94,6 +98,7 @@ public class HttpInventoryClient implements InventoryClient {
         HttpRequest request = HttpRequest.newBuilder(baseUri.resolve("/" + endpoint))
                 .timeout(timeout)
                 .header("Content-Type", "application/json")
+                .header("X-Internal-Key", internalKey)
                 .POST(HttpRequest.BodyPublishers.ofString(payload))
                 .build();
         try {
