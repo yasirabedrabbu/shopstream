@@ -97,7 +97,11 @@ async function getValidAccess(): Promise<string | null> {
   if (!access) return null;
 
   try {
-    const payload = JSON.parse(atob(access.split(".")[1]));
+    const payloadPart = access.split(".")[1];
+    if (!payloadPart) throw new Error("Invalid JWT payload");
+    const base64 = payloadPart.replace(/-/g, "+").replace(/_/g, "/")
+      .padEnd(Math.ceil(payloadPart.length / 4) * 4, "=");
+    const payload = JSON.parse(atob(base64));
     if (payload.exp * 1000 - Date.now() > 60_000) return access;
   } catch {
     // malformed token, fall through to refresh

@@ -17,6 +17,8 @@ import com.shopstream.coreapi.user.UserStatus;
 
 @Service
 public class AuthService {
+    private static final String DUMMY_PASSWORD_HASH =
+            "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
 
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
@@ -58,10 +60,12 @@ public class AuthService {
 
     @Transactional
     public AuthResponse login(LoginRequest request) {
-        User user = users.findByEmailIgnoreCase(request.email().trim())
-                .orElseThrow(AuthService::invalidCredentials);
+        User user = users.findByEmailIgnoreCase(request.email().trim()).orElse(null);
 
-        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+        // Always perform BCrypt work, including for unknown emails, to avoid
+        // making account enumeration observable through response timing.
+        String passwordHash = user == null ? DUMMY_PASSWORD_HASH : user.getPasswordHash();
+        if (!passwordEncoder.matches(request.password(), passwordHash) || user == null) {
             throw invalidCredentials();
         }
         if (user.getStatus() != UserStatus.ACTIVE) {

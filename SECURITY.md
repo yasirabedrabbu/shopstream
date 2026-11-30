@@ -24,5 +24,6 @@ You will get an acknowledgement within 7 days. Please allow time for a fix befor
 ## Known limitations
 
 - Login rate limit is per IP and in memory.
-- Access tokens remain valid until expiry (60 minutes) even after a user is suspended.
+- Suspended users are rejected on every authenticated request because the API checks
+  the user's current status in the database; access tokens do not bypass suspension.
 - Swagger UI is enabled in development builds.
