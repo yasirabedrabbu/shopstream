@@ -23,5 +23,15 @@ jobs:
       - uses: github/codeql-action/init@v3
         with:
           languages: ${{ matrix.language }}
-      - uses: github/codeql-action/autobuild@v3
+      - name: Set up Java
+        if: matrix.language == 'java'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+      - name: Build Java
+        if: matrix.language == 'java'
+        working-directory: services/core-api
+        run: mvn -B -DskipTests compile
       - uses: github/codeql-action/analyze@v3

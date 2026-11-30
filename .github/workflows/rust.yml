@@ -32,6 +32,11 @@ jobs:
       - name: Build
         run: cargo build --verbose
 
+      - name: Format
+        run: cargo fmt --all -- --check
+
+      - name: Test
+        run: cargo test --all-targets --verbose
+
       - name: Clippy
         run: cargo clippy --all-targets -- -D warnings
-        continue-on-error: true
