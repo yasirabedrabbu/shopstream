@@ -30,6 +30,8 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
 
     List<Order> findByStatusAndUpdatedAtAfter(OrderStatus status, Instant since);
 
+    List<Order> findByStatusAndInventoryFinalizedAtIsNull(OrderStatus status);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @EntityGraph(attributePaths = "items")
     @Query("select o from Order o where o.id = :id")

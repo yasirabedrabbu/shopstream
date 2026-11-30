@@ -66,6 +66,7 @@ app:
     internal-key: ${INVENTORY_INTERNAL_KEY:}
   orders:
     max-open-per-customer: ${MAX_OPEN_ORDERS_PER_CUSTOMER:3}
+    delivery-charge-cents: ${DELIVERY_CHARGE_CENTS:80}
   mail:
     from: "${MAIL_FROM:ShopStream <no-reply@shopstream.local>}"
   marketplace:

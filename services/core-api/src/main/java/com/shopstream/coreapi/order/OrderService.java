@@ -34,6 +34,7 @@ public class OrderService {
     private static final Duration HOLD = Duration.ofMinutes(10);
     private static final int MAX_QTY_PER_PRODUCT = 100;
     private final int maxOpenOrders;
+    private final long deliveryChargeCents;
 
     private final OrderRepository orders;
     private final ProductRepository products;
@@ -42,12 +43,14 @@ public class OrderService {
 
     public OrderService(OrderRepository orders, ProductRepository products,
             InventoryClient inventory, TransactionTemplate tx,
-            @Value("${app.orders.max-open-per-customer:3}") int maxOpenOrders) {
+            @Value("${app.orders.max-open-per-customer:3}") int maxOpenOrders,
+            @Value("${app.orders.delivery-charge-cents:80}") long deliveryChargeCents) {
         this.orders = orders;
         this.products = products;
         this.inventory = inventory;
         this.tx = tx;
         this.maxOpenOrders = maxOpenOrders;
+        this.deliveryChargeCents = deliveryChargeCents;
     }
 
     /**
@@ -136,7 +139,7 @@ public class OrderService {
         // One clock reading for the whole order, so every line sees the same sale window.
         Instant now = Instant.now();
         String currency = found.get(0).getCurrency();
-        Order order = new Order(customerId, currency, address);
+        Order order = new Order(customerId, currency, address, deliveryChargeCents);
 
         for (Product p : found) {
             if (p.getStatus() != ProductStatus.ACTIVE || p.getVendor().getStatus() != VendorStatus.APPROVED) {

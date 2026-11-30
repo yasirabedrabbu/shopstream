@@ -152,6 +152,7 @@ export interface OrderResponse {
   status: OrderStatus;
   currency: string;
   totalCents: number;
+  deliveryChargeCents: number;
   reservationExpiresAt: string | null;
   cancelReason: string | null;
   createdAt: string;

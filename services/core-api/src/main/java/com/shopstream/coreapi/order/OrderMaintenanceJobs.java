@@ -17,7 +17,6 @@ import com.shopstream.coreapi.inventory.InventoryClient;
 public class OrderMaintenanceJobs {
 
     private static final Logger log = LoggerFactory.getLogger(OrderMaintenanceJobs.class);
-    private static final Duration REFINALIZE_WINDOW = Duration.ofMinutes(30);
     private static final Duration STUCK_PENDING_AFTER = Duration.ofMinutes(5);
 
     private final OrderRepository orders;
@@ -98,15 +97,16 @@ public class OrderMaintenanceJobs {
     }
 
     /**
-     * Every 2 minutes: re-send "finalize" for orders paid in the last 30 minutes.
+     * Every 2 minutes: re-send finalize for every paid order not yet marked finalized.
      * If the first finalize call failed, this repairs it. Safe to repeat, finalize is idempotent.
      */
     @Scheduled(fixedDelay = 120_000, initialDelay = 60_000)
     public void refinalizeRecentPaidOrders() {
-        Instant since = Instant.now().minus(REFINALIZE_WINDOW);
-        for (Order order : orders.findByStatusAndUpdatedAtAfter(OrderStatus.PAID, since)) {
+        for (Order order : orders.findByStatusAndInventoryFinalizedAtIsNull(OrderStatus.PAID)) {
             try {
                 inventory.finalizeReservation(order.getId());
+                tx.executeWithoutResult(s -> orders.findById(order.getId())
+                        .ifPresent(Order::markInventoryFinalized));
             } catch (RuntimeException ex) {
                 log.warn("Re-finalize failed for order {}. Will retry next run.", order.getId(), ex);
             }

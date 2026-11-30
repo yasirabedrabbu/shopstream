@@ -42,6 +42,9 @@ public class Order {
     @Column(name = "total_cents", nullable = false)
     private long totalCents;
 
+    @Column(name = "delivery_charge_cents", nullable = false)
+    private long deliveryChargeCents;
+
     @Version
     @Column(nullable = false)
     private long version;
@@ -54,6 +57,9 @@ public class Order {
 
     @Column(name = "paid_at")
     private Instant paidAt;
+
+    @Column(name = "inventory_finalized_at")
+    private Instant inventoryFinalizedAt;
 
     @Embedded
     private ShippingAddress shippingAddress;
@@ -70,10 +76,12 @@ public class Order {
     protected Order() {
     }
 
-    public Order(UUID customerId, String currency, ShippingAddress shippingAddress) {
+    public Order(UUID customerId, String currency, ShippingAddress shippingAddress, long deliveryChargeCents) {
         this.customerId = customerId;
         this.currency = currency;
         this.shippingAddress = shippingAddress;
+        this.deliveryChargeCents = deliveryChargeCents;
+        this.totalCents = deliveryChargeCents;
     }
 
     @PrePersist
@@ -105,6 +113,14 @@ public class Order {
         requireStatus(OrderStatus.AWAITING_PAYMENT);
         this.status = OrderStatus.PAID;
         this.paidAt = Instant.now();
+    }
+
+    public void markInventoryFinalized() {
+        this.inventoryFinalizedAt = Instant.now();
+    }
+
+    public Instant getInventoryFinalizedAt() {
+        return inventoryFinalizedAt;
     }
 
     public void cancel(String reason) {
@@ -158,6 +174,10 @@ public class Order {
 
     public long getTotalCents() {
         return totalCents;
+    }
+
+    public long getDeliveryChargeCents() {
+        return deliveryChargeCents;
     }
 
     public Instant getReservationExpiresAt() {
