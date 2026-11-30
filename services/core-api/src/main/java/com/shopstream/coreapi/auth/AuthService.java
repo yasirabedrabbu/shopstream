@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,16 +27,19 @@ public class AuthService {
     private final RefreshTokenRepository refreshTokens;
     private final PasswordResetTokenRepository resetTokens;
     private final EmailService emailService;
+    private final String publicUrl;
 
     public AuthService(UserRepository users, PasswordEncoder passwordEncoder,
             TokenService tokenService, RefreshTokenRepository refreshTokens,
-            PasswordResetTokenRepository resetTokens, EmailService emailService) {
+            PasswordResetTokenRepository resetTokens, EmailService emailService,
+            @Value("${app.public-url}") String publicUrl) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
         this.refreshTokens = refreshTokens;
         this.resetTokens = resetTokens;
         this.emailService = emailService;
+        this.publicUrl = publicUrl.replaceAll("/+$", "");
     }
 
     @Transactional
@@ -86,6 +90,11 @@ public class AuthService {
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Invalid refresh token"));
 
         if (stored.isRevoked() || stored.isExpired()) {
+            // A revoked token presented again is a replay signal. Invalidate
+            // the whole token family rather than allowing session reuse.
+            if (stored.isRevoked()) {
+                refreshTokens.revokeAllForUser(stored.getUserId());
+            }
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Refresh token expired or revoked");
         }
 
@@ -132,9 +141,8 @@ public class AuthService {
             emailService.send(
                     user.getEmail(),
                     "Reset your ShopStream password",
-                    "Use this token to reset your password (valid for 1 hour):\n\n" + raw
-                            + "\n\nPOST /api/v1/auth/password-reset/confirm with "
-                            + "{\"token\":\"" + raw + "\",\"newPassword\":\"...\"}"
+                    "Reset your password using this link (valid for 1 hour):\n\n"
+                            + publicUrl + "/auth/reset-password?token=" + raw
                             + "\n\nIf you did not request this, ignore this email.");
         });
     }

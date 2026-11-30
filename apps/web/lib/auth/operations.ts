@@ -37,11 +37,8 @@ export async function register(input: RegistrationInput) {
     await previewDelay();
     return;
   }
-  if (input.role !== "Buyer")
-    throw Error(
-      "The connected API supports buyer signup only. Seller and business onboarding is not configured; choose Buyer or contact support.",
-    );
-  await authApi.register(input.name.trim(), input.email.trim(), input.password);
+  const role = input.role === "Buyer" ? "CUSTOMER" : "VENDOR";
+  await authApi.register(input.name.trim(), input.email.trim(), input.password, role);
 }
 
 // Sends the reset email. Backend answers the same way whether or not the email exists.

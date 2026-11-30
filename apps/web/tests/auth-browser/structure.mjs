@@ -21,11 +21,11 @@ export function analyzeComponent(path) {
   for (const node of imports) {
     const clause = node.importClause;
     if (!clause || clause.isTypeOnly) continue;
-    const module = node.moduleSpecifier.text;
+    const moduleSpecifier = node.moduleSpecifier.text;
     if (
-      !module.startsWith("@/components/") &&
-      !module.startsWith(".") &&
-      !["react", "next/link", "next/image", "@hugeicons/react"].includes(module)
+      !moduleSpecifier.startsWith("@/components/") &&
+      !moduleSpecifier.startsWith(".") &&
+      !["react", "next/link", "next/image", "@hugeicons/react"].includes(moduleSpecifier)
     )
       continue;
     if (clause.name && /^[A-Z]/.test(clause.name.text)) componentImports++;

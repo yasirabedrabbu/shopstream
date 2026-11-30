@@ -333,10 +333,10 @@ export const authApi = {
       auth: false,
     }),
 
-  register: (fullName: string, email: string, password: string) =>
+  register: (fullName: string, email: string, password: string, role: "CUSTOMER" | "VENDOR" = "CUSTOMER") =>
     apiFetch<UserResponse>("/auth/register", {
       method: "POST",
-      body: { fullName, email, password, role: "CUSTOMER" },
+      body: { fullName, email, password, role },
       auth: false,
     }),
 
