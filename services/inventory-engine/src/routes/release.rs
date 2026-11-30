@@ -6,13 +6,14 @@ use crate::{redis_store::ReleaseResult, AppState};
 
 #[derive(Debug, Deserialize)]
 pub struct ReleaseRequest {
-    pub product_id: Uuid,
-    pub reservation_id: Uuid,
+    #[serde(rename = "orderId")]
+    pub order_id: Uuid,
 }
 
 #[derive(Debug, Serialize)]
 pub struct ReleaseResponse {
-    pub reservation_id: Uuid,
+    #[serde(rename = "orderId")]
+    pub order_id: Uuid,
     pub status: &'static str,
 }
 
@@ -22,11 +23,11 @@ pub async fn handler(
 ) -> Result<Json<ReleaseResponse>, (StatusCode, Json<serde_json::Value>)> {
     match state
         .store
-        .release(&body.product_id, &body.reservation_id)
+        .release(&body.order_id)
         .await
     {
         Ok(ReleaseResult::Ok) => Ok(Json(ReleaseResponse {
-            reservation_id: body.reservation_id,
+            order_id: body.order_id,
             status: "released",
         })),
         Ok(ReleaseResult::NotFound) => Err((

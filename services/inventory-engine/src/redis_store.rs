@@ -3,41 +3,49 @@ use redis::{aio::ConnectionManager, AsyncCommands, Script};
 use uuid::Uuid;
 
 // Lua: atomic check-and-reserve
-// KEYS[1] = stock:{productId}
-// KEYS[2] = hold:{reservationId}
-// ARGV[1] = quantity
-// ARGV[2] = ttl seconds
-// Returns: 1 ok, -1 not enough stock, -2 product not found
+// KEYS[1..N] = stock:{productId}, KEYS[N+1] = hold:{orderId}
+// ARGV[1] = number of lines, then product-id/quantity pairs, then ttl seconds.
+// Returns: 1 ok, 0 already reserved, -1 insufficient stock, -2 product not found.
 const RESERVE_SCRIPT: &str = r#"
-local stock = tonumber(redis.call('GET', KEYS[1]))
-if stock == nil then return -2 end
-local qty = tonumber(ARGV[1])
-if stock < qty then return -1 end
-redis.call('DECRBY', KEYS[1], qty)
-redis.call('SET', KEYS[2], qty)
-redis.call('EXPIRE', KEYS[2], tonumber(ARGV[2]))
+local n = tonumber(ARGV[1])
+local hold = KEYS[n + 1]
+if redis.call('EXISTS', hold) == 1 then return 0 end
+for i = 1, n do
+  local stock = tonumber(redis.call('GET', KEYS[i]))
+  if stock == nil then return -2 end
+  local qty = tonumber(ARGV[1 + (i * 2)])
+  if stock < qty then return -1 end
+end
+for i = 1, n do
+  local product = ARGV[2 + ((i - 1) * 2)]
+  local qty = tonumber(ARGV[3 + ((i - 1) * 2)])
+  redis.call('DECRBY', KEYS[i], qty)
+  redis.call('HSET', hold, product, qty)
+end
+redis.call('EXPIRE', hold, tonumber(ARGV[2 + (n * 2)]))
 return 1
 "#;
 
 // Lua: atomic finalize (remove hold, stock already decremented)
-// KEYS[1] = hold:{reservationId}
-// Returns: quantity finalized, or 0 if hold not found (already expired/released)
+// KEYS[1] = hold:{orderId}
+// Returns: 1 finalized, or 0 if hold not found.
 const FINALIZE_SCRIPT: &str = r#"
- local qty = redis.call('GET', KEYS[1])
- if not qty then return 0 end
- redis.call('DEL', KEYS[1])
-return tonumber(qty)
+if redis.call('EXISTS', KEYS[1]) == 0 then return 0 end
+redis.call('DEL', KEYS[1])
+return 1
 "#;
 
 // Lua: atomic release (restore stock, remove hold)
-// KEYS[1] = stock:{productId}
-// KEYS[2] = hold:{reservationId}
-// Returns: 1 ok, 0 hold not found
+// KEYS[1] = hold:{orderId}; stock keys are derived from hash fields.
 const RELEASE_SCRIPT: &str = r#"
- local qty = redis.call('GET', KEYS[2])
- if not qty then return 0 end
- redis.call('DEL', KEYS[2])
-redis.call('INCRBY', KEYS[1], tonumber(qty))
+if redis.call('EXISTS', KEYS[1]) == 0 then return 0 end
+local entries = redis.call('HGETALL', KEYS[1])
+for i = 1, #entries, 2 do
+  local product = entries[i]
+  local qty = entries[i + 1]
+  redis.call('INCRBY', 'stock:' .. product, tonumber(qty))
+end
+redis.call('DEL', KEYS[1])
 return 1
 "#;
 
@@ -58,8 +66,8 @@ impl RedisStore {
         format!("stock:{}", product_id)
     }
 
-    fn hold_key(reservation_id: &Uuid) -> String {
-        format!("hold:{}", reservation_id)
+    fn hold_key(order_id: &Uuid) -> String {
+        format!("hold:{}", order_id)
     }
 
     /// Seed stock for a product (called once at startup or by admin).
@@ -84,58 +92,48 @@ impl RedisStore {
     }
 
     /// Atomically reserve stock. Returns the reservation_id on success.
-    pub async fn reserve(
-        &self,
-        product_id: &Uuid,
-        quantity: i64,
-        reservation_id: &Uuid,
-    ) -> Result<ReserveResult> {
+    pub async fn reserve(&self, order_id: &Uuid, lines: &[(Uuid, i64)]) -> Result<ReserveResult> {
         let mut conn = self.conn.clone();
-        let result: i64 = Script::new(RESERVE_SCRIPT)
-            .key(Self::stock_key(product_id))
-            .key(Self::hold_key(reservation_id))
-            .arg(quantity)
-            .arg(self.hold_ttl)
+        let mut script = Script::new(RESERVE_SCRIPT);
+        for (product_id, _) in lines {
+            script.key(Self::stock_key(product_id));
+        }
+        script.key(Self::hold_key(order_id)).arg(lines.len());
+        for (product_id, quantity) in lines {
+            script.arg(product_id.to_string()).arg(*quantity);
+        }
+        script.arg(self.hold_ttl);
+        let result: i64 = script
             .invoke_async(&mut conn)
             .await?;
         match result {
-            1 => Ok(ReserveResult::Ok),
+            1 | 0 => Ok(ReserveResult::Ok),
             -1 => Ok(ReserveResult::InsufficientStock),
             -2 => Ok(ReserveResult::ProductNotFound),
             _ => bail!("Unexpected Lua result: {}", result),
         }
     }
 
+    pub async fn release(&self, order_id: &Uuid) -> Result<ReleaseResult> {
+        let mut conn = self.conn.clone();
+        let result: i64 = Script::new(RELEASE_SCRIPT)
+            .key(Self::hold_key(order_id))
+            .invoke_async(&mut conn)
+            .await?;
+        Ok(if result == 1 { ReleaseResult::Ok } else { ReleaseResult::NotFound })
+    }
+
     /// Finalize a hold (order paid). Hold removed, stock stays decremented.
-    pub async fn finalize(&self, reservation_id: &Uuid) -> Result<FinalizeResult> {
+    pub async fn finalize(&self, order_id: &Uuid) -> Result<FinalizeResult> {
         let mut conn = self.conn.clone();
         let qty: i64 = Script::new(FINALIZE_SCRIPT)
-            .key(Self::hold_key(reservation_id))
+            .key(Self::hold_key(order_id))
             .invoke_async(&mut conn)
             .await?;
         if qty == 0 {
             Ok(FinalizeResult::NotFound)
         } else {
             Ok(FinalizeResult::Ok { quantity: qty })
-        }
-    }
-
-    /// Release a hold (order cancelled/expired). Stock restored.
-    pub async fn release(
-        &self,
-        product_id: &Uuid,
-        reservation_id: &Uuid,
-    ) -> Result<ReleaseResult> {
-        let mut conn = self.conn.clone();
-        let result: i64 = Script::new(RELEASE_SCRIPT)
-            .key(Self::stock_key(product_id))
-            .key(Self::hold_key(reservation_id))
-            .invoke_async(&mut conn)
-            .await?;
-        if result == 1 {
-            Ok(ReleaseResult::Ok)
-        } else {
-            Ok(ReleaseResult::NotFound)
         }
     }
 

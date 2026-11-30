@@ -6,12 +6,14 @@ use crate::{redis_store::FinalizeResult, AppState};
 
 #[derive(Debug, Deserialize)]
 pub struct FinalizeRequest {
-    pub reservation_id: Uuid,
+    #[serde(rename = "orderId")]
+    pub order_id: Uuid,
 }
 
 #[derive(Debug, Serialize)]
 pub struct FinalizeResponse {
-    pub reservation_id: Uuid,
+    #[serde(rename = "orderId")]
+    pub order_id: Uuid,
     pub quantity: i64,
 }
 
@@ -19,9 +21,9 @@ pub async fn handler(
     State(state): State<AppState>,
     Json(body): Json<FinalizeRequest>,
 ) -> Result<Json<FinalizeResponse>, (StatusCode, Json<serde_json::Value>)> {
-    match state.store.finalize(&body.reservation_id).await {
+    match state.store.finalize(&body.order_id).await {
         Ok(FinalizeResult::Ok { quantity }) => Ok(Json(FinalizeResponse {
-            reservation_id: body.reservation_id,
+            order_id: body.order_id,
             quantity,
         })),
         Ok(FinalizeResult::NotFound) => Err((

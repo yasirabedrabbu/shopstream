@@ -9,23 +9,29 @@ use crate::{
 
 #[derive(Debug, Deserialize)]
 pub struct ReserveRequest {
+    #[serde(rename = "orderId")]
+    pub order_id: Uuid,
+    pub lines: Vec<ReserveLine>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ReserveLine {
+    #[serde(rename = "productId")]
     pub product_id: Uuid,
-    pub reservation_id: Uuid,
     pub quantity: i64,
 }
 
 #[derive(Debug, Serialize)]
 pub struct ReserveResponse {
-    pub reservation_id: Uuid,
-    pub product_id: Uuid,
-    pub quantity: i64,
+    #[serde(rename = "orderId")]
+    pub order_id: Uuid,
 }
 
 pub async fn handler(
     State(state): State<AppState>,
     Json(body): Json<ReserveRequest>,
 ) -> Result<(StatusCode, Json<ReserveResponse>), (StatusCode, Json<serde_json::Value>)> {
-    if body.quantity < 1 {
+    if body.lines.is_empty() || body.lines.iter().any(|line| line.quantity < 1) {
         return Err((
             StatusCode::BAD_REQUEST,
             Json(serde_json::json!({"error": "quantity must be >= 1"})),
@@ -34,15 +40,16 @@ pub async fn handler(
 
     match state
         .store
-        .reserve(&body.product_id, body.quantity, &body.reservation_id)
+        .reserve(
+            &body.order_id,
+            &body.lines.iter().map(|line| (line.product_id, line.quantity)).collect::<Vec<_>>(),
+        )
         .await
     {
         Ok(ReserveResult::Ok) => Ok((
             StatusCode::OK,
             Json(ReserveResponse {
-                reservation_id: body.reservation_id,
-                product_id: body.product_id,
-                quantity: body.quantity,
+                order_id: body.order_id,
             }),
         )),
         Ok(ReserveResult::InsufficientStock) => Err((
