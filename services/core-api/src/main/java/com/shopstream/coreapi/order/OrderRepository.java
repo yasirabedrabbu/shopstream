@@ -22,6 +22,8 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
 
     Page<Order> findByCustomerId(UUID customerId, Pageable pageable);
 
+    long countByCustomerIdAndStatus(UUID customerId, OrderStatus status);
+
     List<Order> findByStatusAndReservationExpiresAtBefore(OrderStatus status, Instant cutoff);
 
     List<Order> findByStatusAndCreatedAtBefore(OrderStatus status, Instant cutoff);

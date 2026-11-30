@@ -17,6 +17,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.beans.factory.annotation.Value;
 
 import com.shopstream.coreapi.catalog.Product;
 import com.shopstream.coreapi.catalog.ProductRepository;
@@ -32,6 +33,7 @@ public class OrderService {
     private static final Logger log = LoggerFactory.getLogger(OrderService.class);
     private static final Duration HOLD = Duration.ofMinutes(10);
     private static final int MAX_QTY_PER_PRODUCT = 100;
+    private final int maxOpenOrders;
 
     private final OrderRepository orders;
     private final ProductRepository products;
@@ -39,11 +41,13 @@ public class OrderService {
     private final TransactionTemplate tx;
 
     public OrderService(OrderRepository orders, ProductRepository products,
-            InventoryClient inventory, TransactionTemplate tx) {
+            InventoryClient inventory, TransactionTemplate tx,
+            @Value("${app.orders.max-open-per-customer:3}") int maxOpenOrders) {
         this.orders = orders;
         this.products = products;
         this.inventory = inventory;
         this.tx = tx;
+        this.maxOpenOrders = maxOpenOrders;
     }
 
     /**
@@ -120,6 +124,10 @@ public class OrderService {
     // ---------- helpers ----------
 
     private UUID savePending(UUID customerId, Map<UUID, Integer> wanted, ShippingAddress address) {
+        if (orders.countByCustomerIdAndStatus(customerId, OrderStatus.AWAITING_PAYMENT) >= maxOpenOrders) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "You already have too many orders awaiting payment");
+        }
         List<Product> found = products.findAllById(wanted.keySet());
         if (found.size() != wanted.size()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "One or more products were not found");

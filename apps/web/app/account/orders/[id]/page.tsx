@@ -35,6 +35,7 @@ export default function OrderDetailPage() {
   const [payError, setPayError] = useState("");
   const [paying, setPaying] = useState(false);
   const [paymentResult, setPaymentResult] = useState("");
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
 
   useEffect(() => {
     const result = new URLSearchParams(window.location.search).get("payment");
@@ -60,6 +61,18 @@ export default function OrderDetailPage() {
     const timer = window.setTimeout(() => void load(), 3000);
     return () => window.clearTimeout(timer);
   }, [load, order, paymentResult]);
+
+  useEffect(() => {
+    if (!order?.reservationExpiresAt || order.status !== "AWAITING_PAYMENT") {
+      setSecondsLeft(null);
+      return;
+    }
+    const expires = Date.parse(order.reservationExpiresAt);
+    const update = () => setSecondsLeft(Math.max(0, Math.ceil((expires - Date.now()) / 1000)));
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [order?.reservationExpiresAt, order?.status]);
 
   useEffect(() => {
     let cancelled = false;
@@ -177,6 +190,13 @@ export default function OrderDetailPage() {
             {canPay && (
               <section className="rounded-xl border border-border p-5 text-sm">
                 <h2 className="font-semibold">Payment</h2>
+                {secondsLeft !== null && (
+                  <p className={secondsLeft < 60 ? "mt-2 font-medium text-danger" : "mt-2 text-text-muted"}>
+                    {secondsLeft > 0
+                      ? `Stock held for ${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}`
+                      : "Your stock hold has expired. Place the order again to retry."}
+                  </p>
+                )}
                 <p className="mt-2 text-text-muted">
                   This order is waiting for payment. You can pay now or try again if a payment did not go through.
                 </p>
@@ -199,9 +219,12 @@ export default function OrderDetailPage() {
               <p className="text-sm text-text-muted">Payment received. Thank you for your order.</p>
             )}
             {order.status === "EXPIRED" && (
-              <p className="text-sm text-text-muted">
-                This order expired before payment was completed. Please place a new order.
-              </p>
+              <div className="text-sm text-text-muted">
+                <p>This order expired before payment was completed.</p>
+                <Link href="/" className="mt-2 inline-block font-medium text-text underline underline-offset-4">
+                  Try again
+                </Link>
+              </div>
             )}
             {order.cancelReason && (
               <p className="text-sm text-text-muted">Reason: {order.cancelReason}</p>

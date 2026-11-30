@@ -1,0 +1,14 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /apps/web
+    schedule:
+      interval: weekly
+  - package-ecosystem: maven
+    directory: /services/core-api
+    schedule:
+      interval: weekly
+  - package-ecosystem: cargo
+    directory: /services/inventory-engine
+    schedule:
+      interval: weekly

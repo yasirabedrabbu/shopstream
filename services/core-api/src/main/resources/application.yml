@@ -63,6 +63,8 @@ app:
     mode: ${INVENTORY_MODE:stub}
     url: ${INVENTORY_URL:http://localhost:8081}
     timeout-ms: ${INVENTORY_TIMEOUT_MS:3000}
+  orders:
+    max-open-per-customer: ${MAX_OPEN_ORDERS_PER_CUSTOMER:3}
   mail:
     from: "${MAIL_FROM:ShopStream <no-reply@shopstream.local>}"
   marketplace:
