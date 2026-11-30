@@ -19,6 +19,7 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 @Entity
 @Table(name = "orders")
@@ -40,6 +41,10 @@ public class Order {
 
     @Column(name = "total_cents", nullable = false)
     private long totalCents;
+
+    @Version
+    @Column(nullable = false)
+    private long version;
 
     @Column(name = "reservation_expires_at")
     private Instant reservationExpiresAt;
