@@ -33,6 +33,8 @@ public class AuthController {
             @NotBlank String currentPassword,
             @NotBlank @Size(min = 8, max = 100) String newPassword) {}
 
+    public record VerifyEmailRequest(@NotBlank String token) {}
+
     private final AuthService authService;
 
     public AuthController(AuthService authService) {
@@ -83,5 +85,11 @@ public class AuthController {
             @Valid @RequestBody ChangePasswordRequest request) {
         authService.changePassword(UUID.fromString(jwt.getSubject()),
                 request.currentPassword(), request.newPassword());
+    }
+
+    @PostMapping("/verify-email")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void verifyEmail(@Valid @RequestBody VerifyEmailRequest request) {
+        authService.verifyEmail(request.token());
     }
 }

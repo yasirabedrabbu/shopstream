@@ -27,18 +27,21 @@ public class AuthService {
     private final TokenService tokenService;
     private final RefreshTokenRepository refreshTokens;
     private final PasswordResetTokenRepository resetTokens;
+    private final EmailVerificationTokenRepository verificationTokens;
     private final EmailService emailService;
     private final String publicUrl;
 
     public AuthService(UserRepository users, PasswordEncoder passwordEncoder,
             TokenService tokenService, RefreshTokenRepository refreshTokens,
-            PasswordResetTokenRepository resetTokens, EmailService emailService,
+            PasswordResetTokenRepository resetTokens, EmailVerificationTokenRepository verificationTokens,
+            EmailService emailService,
             @Value("${app.public-url}") String publicUrl) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
         this.refreshTokens = refreshTokens;
         this.resetTokens = resetTokens;
+        this.verificationTokens = verificationTokens;
         this.emailService = emailService;
         this.publicUrl = publicUrl.replaceAll("/+$", "");
     }
@@ -60,7 +63,9 @@ public class AuthService {
                 passwordEncoder.encode(request.password()),
                 request.fullName().trim(),
                 role);
-        return users.save(user);
+        User saved = users.save(user);
+        sendVerification(saved);
+        return saved;
     }
 
     @Transactional
@@ -178,6 +183,28 @@ public class AuthService {
         }
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         refreshTokens.revokeAllForUser(userId);
+    }
+
+    @Transactional
+    public void verifyEmail(String rawToken) {
+        EmailVerificationToken token = verificationTokens.findByTokenHash(TokenService.hash(rawToken))
+                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "Invalid or expired verification token"));
+        if (token.isUsed() || token.isExpired()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid or expired verification token");
+        }
+        User user = users.findById(Objects.requireNonNull(token.getUserId()))
+                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "Invalid verification token"));
+        user.markEmailVerified();
+        token.markUsed();
+    }
+
+    private void sendVerification(User user) {
+        verificationTokens.expireAllForUser(user.getId());
+        String raw = tokenService.generateRefreshToken();
+        verificationTokens.save(new EmailVerificationToken(user.getId(), TokenService.hash(raw),
+                Instant.now().plusSeconds(86400)));
+        emailService.send(user.getEmail(), "Verify your ShopStream email",
+                "Verify your email: " + publicUrl + "/auth/verify-email?token=" + raw);
     }
 
     // ---------- helpers ----------
