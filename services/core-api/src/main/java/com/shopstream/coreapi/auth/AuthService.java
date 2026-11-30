@@ -169,6 +169,17 @@ public class AuthService {
         refreshTokens.revokeAllForUser(user.getId());
     }
 
+    @Transactional
+    public void changePassword(UUID userId, String currentPassword, String newPassword) {
+        User user = users.findById(userId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "User not found"));
+        if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Current password is incorrect");
+        }
+        user.setPasswordHash(passwordEncoder.encode(newPassword));
+        refreshTokens.revokeAllForUser(userId);
+    }
+
     // ---------- helpers ----------
 
     private AuthResponse issueTokenPair(User user) {

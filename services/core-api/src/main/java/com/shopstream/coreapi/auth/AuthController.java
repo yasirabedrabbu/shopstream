@@ -6,6 +6,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import java.util.UUID;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -24,6 +27,10 @@ public class AuthController {
 
     public record PasswordResetConfirmRequest(
             @NotBlank String token,
+            @NotBlank @Size(min = 8, max = 100) String newPassword) {}
+
+    public record ChangePasswordRequest(
+            @NotBlank String currentPassword,
             @NotBlank @Size(min = 8, max = 100) String newPassword) {}
 
     private final AuthService authService;
@@ -68,5 +75,13 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void confirmPasswordReset(@Valid @RequestBody PasswordResetConfirmRequest request) {
         authService.confirmPasswordReset(request.token(), request.newPassword());
+    }
+
+    @PostMapping("/change-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changePassword(@AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody ChangePasswordRequest request) {
+        authService.changePassword(UUID.fromString(jwt.getSubject()),
+                request.currentPassword(), request.newPassword());
     }
 }
