@@ -17,13 +17,13 @@ pub struct JwtVerifier {
 }
 
 impl JwtVerifier {
-    pub fn from_pem_file(path: &str) -> Result<Self> {
+    pub fn from_pem_file(path: &str, issuer: &str) -> Result<Self> {
         let pem = std::fs::read(path)
             .with_context(|| format!("Cannot read public key: {path}"))?;
         let key = DecodingKey::from_rsa_pem(&pem)
             .context("Invalid RSA public key PEM")?;
         let mut validation = Validation::new(Algorithm::RS256);
-        validation.set_issuer(&["shopstream"]);
+        validation.set_issuer(&[issuer]);
         // audience not set - Java does not set aud
         Ok(Self { key, validation })
     }

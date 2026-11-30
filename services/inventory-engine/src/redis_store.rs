@@ -23,8 +23,9 @@ return 1
 // KEYS[1] = hold:{reservationId}
 // Returns: quantity finalized, or 0 if hold not found (already expired/released)
 const FINALIZE_SCRIPT: &str = r#"
-local qty = redis.call('GETDEL', KEYS[1])
-if qty == nil then return 0 end
+ local qty = redis.call('GET', KEYS[1])
+ if not qty then return 0 end
+ redis.call('DEL', KEYS[1])
 return tonumber(qty)
 "#;
 
@@ -33,8 +34,9 @@ return tonumber(qty)
 // KEYS[2] = hold:{reservationId}
 // Returns: 1 ok, 0 hold not found
 const RELEASE_SCRIPT: &str = r#"
-local qty = redis.call('GETDEL', KEYS[2])
-if qty == nil then return 0 end
+ local qty = redis.call('GET', KEYS[2])
+ if not qty then return 0 end
+ redis.call('DEL', KEYS[2])
 redis.call('INCRBY', KEYS[1], tonumber(qty))
 return 1
 "#;

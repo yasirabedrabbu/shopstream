@@ -4,6 +4,7 @@ use anyhow::{Context, Result};
 pub struct Config {
     pub redis_url: String,
     pub jwt_public_key_path: String,
+    pub jwt_issuer: String,
     pub port: u16,
     pub hold_ttl_seconds: u64,
 }
@@ -16,6 +17,8 @@ impl Config {
                 .context("REDIS_URL must be set")?,
             jwt_public_key_path: std::env::var("JWT_PUBLIC_KEY_PATH")
                 .context("JWT_PUBLIC_KEY_PATH must be set")?,
+            jwt_issuer: std::env::var("JWT_ISSUER")
+                .unwrap_or_else(|_| "shopstream-core-api".to_string()),
             port: std::env::var("PORT")
                 .unwrap_or_else(|_| "8081".to_string())
                 .parse()

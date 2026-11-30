@@ -81,12 +81,12 @@ public class SslCommerzCallbackController {
     }
 
     private ResponseEntity<Void> back(String tranId, String result) {
-        String path = "/orders";
+        String path = "/account/orders";
         if (tranId != null && !tranId.isBlank()) {
             Optional<Payment> payment = payments
                     .findByProviderAndProviderReference(PaymentProvider.SSLCOMMERZ, tranId);
             if (payment.isPresent()) {
-                path = "/orders/" + payment.get().getOrderId();
+                path = "/account/orders/" + payment.get().getOrderId();
             }
         }
         URI target = URI.create(webBase + path + "?payment=" + result);

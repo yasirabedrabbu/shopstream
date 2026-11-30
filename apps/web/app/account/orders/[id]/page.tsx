@@ -34,6 +34,14 @@ export default function OrderDetailPage() {
   const [loadError, setLoadError] = useState("");
   const [payError, setPayError] = useState("");
   const [paying, setPaying] = useState(false);
+  const [paymentResult, setPaymentResult] = useState("");
+
+  useEffect(() => {
+    const result = new URLSearchParams(window.location.search).get("payment");
+    if (result && ["success", "failed", "cancelled", "review", "error"].includes(result)) {
+      setPaymentResult(result);
+    }
+  }, []);
 
   const load = useCallback(() => {
     return orderApi
@@ -46,6 +54,12 @@ export default function OrderDetailPage() {
         setLoadError(errorText(err, "This order could not be loaded."));
       });
   }, [id]);
+
+  useEffect(() => {
+    if (!paymentResult || !order || order.status !== "AWAITING_PAYMENT") return;
+    const timer = window.setTimeout(() => void load(), 3000);
+    return () => window.clearTimeout(timer);
+  }, [load, order, paymentResult]);
 
   useEffect(() => {
     let cancelled = false;
@@ -111,6 +125,16 @@ export default function OrderDetailPage() {
         <p role="status" className="mt-6 text-text-muted">
           Loading order…
         </p>
+      )}
+
+      {paymentResult && (
+        <div role="status" className="mt-6 rounded-xl border border-border p-4 text-sm">
+          {paymentResult === "success" && "Payment submitted successfully. Your order will update shortly."}
+          {paymentResult === "review" && "Payment received and sent for review."}
+          {paymentResult === "failed" && "Payment was not completed."}
+          {paymentResult === "cancelled" && "Payment was cancelled."}
+          {paymentResult === "error" && "We could not verify the payment yet. Please check your order status."}
+        </div>
       )}
 
       {order && (

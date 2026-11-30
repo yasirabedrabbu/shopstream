@@ -78,7 +78,7 @@ async fn main() -> Result<()> {
 
     let config = Config::from_env()?;
     let store = RedisStore::new(&config.redis_url, config.hold_ttl_seconds).await?;
-    let jwt = JwtVerifier::from_pem_file(&config.jwt_public_key_path)?;
+    let jwt = JwtVerifier::from_pem_file(&config.jwt_public_key_path, &config.jwt_issuer)?;
 
     let state = AppState {
         store,

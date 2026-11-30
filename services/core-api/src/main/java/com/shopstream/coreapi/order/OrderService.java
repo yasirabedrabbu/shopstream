@@ -101,8 +101,11 @@ public class OrderService {
 
     public OrderResponse cancelMine(UUID customerId, UUID orderId) {
         OrderResponse response = Objects.requireNonNull(tx.execute(s -> {
-            Order order = orders.findByIdAndCustomerId(orderId, customerId)
+            Order order = orders.findWithLockById(orderId)
                     .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Order not found"));
+            if (!order.getCustomerId().equals(customerId)) {
+                throw new ApiException(HttpStatus.NOT_FOUND, "Order not found");
+            }
             if (order.getStatus() != OrderStatus.PENDING && order.getStatus() != OrderStatus.AWAITING_PAYMENT) {
                 throw new ApiException(HttpStatus.CONFLICT,
                         "Order cannot be cancelled in status " + order.getStatus());

@@ -45,7 +45,7 @@ app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
   jwt:
-    issuer: shopstream-core-api
+     issuer: ${JWT_ISSUER:shopstream-core-api}
     access-token-ttl: 60m
     private-key-path: ${JWT_PRIVATE_KEY_PATH:}
     public-key-path: ${JWT_PUBLIC_KEY_PATH:}
