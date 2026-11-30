@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.shopstream.coreapi.common.PageResponse;
+import com.shopstream.coreapi.admin.AdminUserResponse;
+import com.shopstream.coreapi.admin.UpdateUserStatusRequest;
 import com.shopstream.coreapi.user.Role;
 import com.shopstream.coreapi.user.UserStatus;
 

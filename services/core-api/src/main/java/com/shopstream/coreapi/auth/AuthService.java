@@ -1,6 +1,7 @@
 package com.shopstream.coreapi.auth;
 
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -98,7 +99,8 @@ public class AuthService {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Refresh token expired or revoked");
         }
 
-        User user = users.findById(stored.getUserId())
+        UUID userId = Objects.requireNonNull(stored.getUserId());
+        User user = users.findById(userId)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "User not found"));
 
         if (user.getStatus() != UserStatus.ACTIVE) {
@@ -114,7 +116,7 @@ public class AuthService {
     @Transactional
     public void logout(String rawRefreshToken) {
         String hash = TokenService.hash(rawRefreshToken);
-        refreshTokens.findByTokenHash(hash).ifPresent(RefreshToken::revoke);
+        refreshTokens.findByTokenHash(hash).ifPresent(token -> token.revoke());
     }
 
     /** Revoke all refresh tokens for a user. Called by admin suspend or password change. */
@@ -157,7 +159,7 @@ public class AuthService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid or expired reset token");
         }
 
-        User user = users.findById(token.getUserId())
+        User user = users.findById(Objects.requireNonNull(token.getUserId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "Invalid or expired reset token"));
 
         user.setPasswordHash(passwordEncoder.encode(newPassword));
